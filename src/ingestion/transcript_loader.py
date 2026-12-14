@@ -1,0 +1,1 @@
+"""Fetches transcripts from YouTube videos and converts them to LangChain documents."""

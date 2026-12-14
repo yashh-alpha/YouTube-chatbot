@@ -1,0 +1,1 @@
+"""Extracts and validates YouTube video IDs from various URL formats."""

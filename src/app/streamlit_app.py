@@ -1,0 +1,1 @@
+"""Web chat UI with video URL input."""
