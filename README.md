@@ -1,145 +1,184 @@
-# YouTube RAG Chatbot
+# YouTube RAG Chatbot 
 
-A conversational AI chatbot that answers questions about YouTube video transcripts using Retrieval-Augmented Generation (RAG).
+A Conversational AI application that performs Retrieval-Augmented Generation (RAG) over YouTube video transcripts. Ingest any YouTube video link (or video ID), automatically extract transcripts, index them into an in-memory FAISS vector store, and have grounded, context-aware conversations with conversational memory.
 
-## Overview
+---
 
-This project implements a RAG pipeline that:
-1. Fetches transcripts from YouTube videos using the YouTube Transcript API
-2. Chunks and embeds the transcript text
-3. Stores embeddings in a vector database (FAISS)
-4. Retrieves relevant chunks in response to user questions
-5. Generates grounded answers using a language model
+##  Features
 
-## Project Structure
+- **Flexible URL Parsing**: Supports standard YouTube links (`watch?v=`), short links (`youtu.be/`), Shorts (`/shorts/`), embed links (`/embed/`), and bare 11-character video IDs.
+- **Multilingual Transcripts**: Fetches transcripts via LangChain's `YoutubeLoader` (defaults to English and Hindi: `['en', 'hi']`) without needing a YouTube Data API key.
+- **Dynamic Thumbnail Preview**: Resolves and displays the highest-resolution thumbnail available for the loaded video.
+- **Fast Local Embeddings**: Powered by Hugging Face's `BAAI/bge-small-en-v1.5` embeddings running locally via `sentence-transformers`.
+- **In-Memory Vector Search**: Built with FAISS for fast similarity retrieval with video ID metadata filtering.
+- **Grounded LCEL RAG Chain**: Formulated using LangChain Expression Language (LCEL) with strict context-grounded prompting and conversation history support.
+- **Multiple Interfaces**:
+  -  **Streamlit UI**: Full-featured chat interface with video previews and message history powered by Groq (`ChatGroq`).
+  -  **CLI Interface**: Interactive terminal-based chat powered by Hugging Face (`ChatHuggingFace`).
+  -  **FastAPI Backend**: Headless REST API (`/ingest` and `/chat` endpoints) for external integrations.
 
-```
+---
+
+##  Project Structure
+
+```text
 youtube-rag-chatbot/
-├── .env                        # API keys (LLM, embeddings, tracing)
-├── .env.example                # Template for required environment variables
-├── .gitignore                  # Ignores .env, __pycache__, and local vector stores
-├── requirements.txt            # Python dependencies
-├── README.md                   # Setup and usage instructions
-│
-├── data/                       # Local persisted artifacts (gitignored)
-│   ├── transcripts/            # Cached raw transcripts/JSON
-│   └── vectorstore/            # Persisted FAISS index files
-│
-├── src/                        # Core application package
+├── src/
 │   ├── __init__.py
-│   ├── config.py               # Central settings (model names, chunk size, paths)
+│   ├── config.py                 # Configuration settings (models, chunking params, top-k)
 │   │
-│   ├── ingestion/              # YouTube loading & preprocessing
+│   ├── ingestion/                # Video URL parsing and transcript extraction
 │   │   ├── __init__.py
-│   │   ├── url_parser.py       # Extracts/validates video IDs from URLs
-│   │   └── transcript_loader.py# Fetches transcripts + metadata
+│   │   ├── url_parser.py         # Extracts video IDs and builds thumbnail URLs
+│   │   └── transcript_loader.py  # Fetches video transcripts with LangChain YoutubeLoader
 │   │
-│   ├── rag/                    # Chunking, embeddings, retrieval & chain logic
+│   ├── rag/                      # RAG pipeline logic
 │   │   ├── __init__.py
-│   │   ├── chunker.py          # Splits transcripts while preserving metadata
-│   │   ├── vectorstore.py      # Builds, loads, and updates vector DB
-│   │   ├── prompts.py          # System/RAG prompt templates
-│   │   └── chain.py            # LCEL RAG chain + chat history handling
+│   │   ├── chunker.py            # RecursiveCharacterTextSplitter chunking
+│   │   ├── vectorstore.py        # In-memory FAISS vector store & retriever creation
+│   │   ├── prompts.py            # Grounded QA prompt template with chat history
+│   │   └── chain.py              # LCEL QA chain builder and query execution
 │   │
-│   └── app/                    # Entry points
+│   └── app/                      # Application interfaces
 │       ├── __init__.py
-│       ├── cli.py              # Quick terminal chat loop for testing
-│       ├── streamlit_app.py    # Web chat UI with video URL input
-│       └── api.py              # REST endpoints (/ingest, /chat)
+│       ├── streamlit_app.py      # Streamlit web UI with Groq LLM
+│       ├── cli.py                # Terminal chat interface with Hugging Face LLM
+│       └── api.py                # FastAPI server (/ingest, /chat endpoints)
 │
-└── tests/                      # Unit & integration tests
-    ├── test_url_parser.py
-    ├── test_chunker.py
-    └── test_rag_chain.py
+├── .gitignore
+├── requirements.txt              # Project dependencies
+└── README.md                     # Documentation
 ```
 
-## Setup
+---
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd youtube-rag-chatbot
-   ```
+##  How It Works
 
-2. **Create and activate virtual environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+1. **Ingest & Parse**: The user inputs a YouTube URL. `extract_video_id` isolates the 11-character identifier.
+2. **Fetch Transcript**: `YoutubeLoader` retrieves available captions/transcripts in supported languages (English/Hindi).
+3. **Chunking**: Transcripts are segmented into manageable chunks (default: 1000 characters with 200 character overlap) to preserve local semantic context.
+4. **Embedding & Indexing**: Chunks are embedded using `BAAI/bge-small-en-v1.5` and loaded into an in-memory FAISS index.
+5. **Retrieval**: User queries trigger semantic similarity search retrieving top-$k$ relevant chunks (default: $k=4$).
+6. **Augmented Generation**: Retrieved chunks and chat history are passed to the LLM with a strict prompt requiring answers to be grounded exclusively in transcript facts.
 
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+---
 
-4. **Configure environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your API keys
-   ```
+##  Getting Started
 
-   Required keys:
-   - `OPENAI_API_KEY` - Your OpenAI API key
-   - `YOUTUBE_API_KEY` - Your YouTube Data API v3 key
+### 1. Prerequisites
 
-## Usage
+- Python 3.10+
+- A [Groq API Key](https://console.groq.com/) (for Streamlit app) or a [Hugging Face Token](https://huggingface.co/settings/tokens) (for CLI)
 
-### CLI Chat Interface
+### 2. Clone Repository & Create Virtual Environment
+
 ```bash
-python -m src.app.cli --url <youtube-video-url>
+git clone <repository-url>
+cd youtube-rag-chatbot
+
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment
+# Windows:
+venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
 ```
 
-### Streamlit Web UI
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the root directory:
+
+```env
+# Required for Streamlit app (Groq-based LLM)
+GROQ_API_KEY=your_groq_api_key_here
+
+# Required for CLI app (Hugging Face endpoint)
+HUGGINGFACEHUB_API_TOKEN=your_huggingface_token_here
+```
+
+---
+
+##  Running the Application
+
+### Option A: Streamlit Web UI (Recommended)
+
+Run the interactive web application:
+
 ```bash
 streamlit run src/app/streamlit_app.py
 ```
 
-### REST API Server
-```bash
-uvicorn src.app.api:app --reload
-```
+- Enter any YouTube link (e.g., `https://www.youtube.com/watch?v=...`) or Video ID.
+- Click **Load Video** to fetch transcripts and initialize the index.
+- Ask questions in the chat box with full multi-turn conversational context.
 
-Then use the endpoints:
-- `POST /ingest` - Build vector store from video transcript
-- `POST /chat` - Query the chatbot with your question
+### Option B: Terminal CLI
 
-## Architecture
-
-### Ingestion Pipeline
-1. **URL Parsing** - Extracts and validates YouTube video IDs from URLs
-2. **Transcript Loading** - Fetches transcripts via YouTube Transcript API
-3. **Caching** - Stores raw transcripts locally for future use
-
-### RAG Pipeline
-1. **Chunking** - Splits text into overlapping chunks with timestamp metadata
-2. **Embedding** - Converts chunks to embeddings using OpenAI embeddings
-3. **Vector Store** - FAISS index for efficient similarity search
-4. **Retrieval** - Finds relevant chunks based on query embeddings
-5. **Generation** - LLM generates grounded answers with citations
-
-## Testing
+Run the interactive terminal chat:
 
 ```bash
-pytest tests/ -v
+python -m src.app.cli
 ```
 
-## Environment Variables
+- Provide the YouTube URL when prompted.
+- Chat directly in your console. Type `exit` or `quit` to end the session.
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `OPENAI_API_KEY` | OpenAI API key for LLM and embeddings | Yes |
-| `OPENAI_EMBEDDING_MODEL` | Embedding model to use | No (default: text-embedding-3-large) |
-| `OPENAI_LLM_MODEL` | LLM model for generation | No (default: gpt-4o) |
-| `YOUTUBE_API_KEY` | YouTube Data API key | Yes |
-| `LANGCHAIN_API_KEY` | LangChain tracing key | No |
-| `LANGCHAIN_TRACING_V2` | Enable LangChain tracing | No |
-| `CHUNK_SIZE` | Size of text chunks | No (default: 1000) |
-| `CHUNK_OVERLAP` | Overlap between chunks | No (default: 200) |
+### Option C: FastAPI REST Server
 
-## License
+Start the API server:
 
-MIT License
+```bash
+uvicorn src.app.api:app --reload --port 8000
+```
 
-## Author
+#### API Endpoints:
 
-Claude Sonnet 5.5 - Built with Claude Code
+- **Ingest Video Transcript**
+  ```bash
+  curl -X POST "http://localhost:8000/ingest" \
+       -H "Content-Type: application/json" \
+       -d '{"url": "https://www.youtube.com/watch?v=VIDEO_ID"}'
+  ```
+  *Response:*
+  ```json
+  {"video_id": "VIDEO_ID", "chunks": 24}
+  ```
+
+- **Query Chatbot**
+  ```bash
+  curl -X POST "http://localhost:8000/chat" \
+       -H "Content-Type: application/json" \
+       -d '{"video_id": "VIDEO_ID", "question": "What is the key takeaway?"}'
+  ```
+  *Response:*
+  ```json
+  {"answer": "..."}
+  ```
+
+---
+
+##  Configuration
+
+Application parameters can be adjusted in [`src/config.py`](src/config.py):
+
+| Parameter | Default Value | Description |
+|-----------|---------------|-------------|
+| `CHAT_MODEL` | `"openai/gpt-oss-20b"` | LLM model identifier for Groq / Hugging Face |
+| `EMBEDDING_MODEL` | `"BAAI/bge-small-en-v1.5"` | Hugging Face embedding model |
+| `CHUNK_SIZE` | `1000` | Target chunk size in characters |
+| `CHUNK_OVERLAP` | `200` | Overlap between consecutive text chunks |
+| `TOP_K` | `4` | Number of relevant chunks retrieved per query |
+
+---
+
+##  License
+
+This project is open-source and available under the [MIT License](LICENSE).
