@@ -31,3 +31,11 @@ def extract_video_id(url_or_id: str) -> str:
         raise ValueError(f"Could not find a valid YouTube video ID in: {url_or_id}")
 
     return video_id
+
+def get_thumbnail_urls(video_id: str) -> list[str]:
+    """Return ordered YouTube thumbnail URLs from highest to fallback quality."""
+    return [
+        f"https://img.youtube.com/vi/{video_id}/maxresdefault.jpg",
+        f"https://img.youtube.com/vi/{video_id}/sddefault.jpg",
+        f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
+    ]

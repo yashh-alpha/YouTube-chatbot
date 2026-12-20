@@ -10,7 +10,7 @@ def load_transcripts(url_or_id: str, language: list[str] | None = None) -> list[
 
     loader = YoutubeLoader(
         video_id = video_id,
-        language = language or ['en'],
+        language = language or ['en','hi'],
         add_video_info = False
     )
 

@@ -2,7 +2,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-CHAT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+CHAT_MODEL = "openai/gpt-oss-20b"
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 
 CHUNK_SIZE = 1000

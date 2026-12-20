@@ -7,7 +7,7 @@ def split_documents(docs: list[Document]) -> list[Document]:
     """Split transcript documents into overlapping chunks."""
 
     splitter = RecursiveCharacterTextSplitter(
-        Chunk_size = CHUNK_SIZE,
+        chunk_size = CHUNK_SIZE,
         chunk_overlap = CHUNK_OVERLAP
     )
 
